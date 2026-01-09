@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App Juegos 1+ (Solo Arrastrar)</title>
+    <style>
+        :root {
+            --primary: #FFD700;
+            --accent: #D32F2F;
+            --accent-yn: #E91E63;
+            --bg-card: #f8f9fa;
+            --felt-green: #27ae60;
+            --felt-dark: #1e8449;
+            --dark-bg: #121212;
+            --panel-bg: #1e1e1e;
+            --text-light: #ffffff;
+            --card-width: 80px;
+            --card-height: 115px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+        
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-light);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- BIENVENIDA --- */
+        #welcome-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 3000; transition: opacity 0.5s ease;
+        }
+        .welcome-logo { font-size: 5rem; font-weight: 900; color: white; text-shadow: 4px 4px 0px var(--primary); animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        .btn-start { padding: 15px 40px; font-size: 1.5rem; background: var(--primary); color: black; border: none; border-radius: 50px; cursor: pointer; font-weight: bold; box-shadow: 0 0 20px rgba(255, 215, 0, 0.5); transition: transform 0.2s; }
+        .btn-start:hover { transform: scale(1.05); }
+
+        /* --- CONTENEDOR PRINCIPAL --- */
+        #game-container { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 1000px; margin: 0 auto; padding: 20px; opacity: 0; transition: opacity 0.5s ease; }
+
+        /* --- NAV --- */
+        .nav-tabs { display: flex; width: 100%; margin-bottom: 20px; background: var(--panel-bg); border-radius: 10px; padding: 5px; gap: 5px; flex-wrap: wrap; }
+        .tab-btn { flex: 1; padding: 12px; background: none; border: none; color: #888; font-size: 1rem; font-weight: bold; cursor: pointer; border-radius: 8px; transition: all 0.3s; min-width: 80px; }
+        .tab-btn.active { background: var(--primary); color: black; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .tab-btn.active-yn { background: var(--accent-yn); color: white; }
+        .tab-btn.active-sol { background: var(--felt-green); color: white; }
+
+        /* --- SECCIONES --- */
+        .game-section { display: none; width: 100%; }
+        .game-section.active { display: block; }
+
+        /* --- UI COMUNES --- */
+        .config-panel { background-color: var(--panel-bg); padding: 20px; border-radius: 15px; width: 100%; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); border: 1px solid #333; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 15px; }
+        input[type="text"] { flex-grow: 1; padding: 12px; border-radius: 8px; border: 1px solid #444; background-color: #2a2a2a; color: white; }
+        .btn-generic { padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; border: none; transition: opacity 0.2s; }
+        .btn-generic:hover { opacity: 0.9; }
+
+        /* --- RULETA --- */
+        .wheel-wrapper { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; background: radial-gradient(circle, #2a2a2a 0%, #121212 100%); padding: 20px; border-radius: 20px; margin-bottom: 20px; }
+        .wheel-container { position: relative; width: 300px; height: 300px; margin: 10px auto; }
+        canvas { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 0 20px rgba(0,0,0,0.8); border: 6px solid var(--primary); transition: transform 4s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .pointer { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 20px solid transparent; border-right: 20px solid transparent; border-top: 40px solid var(--accent); z-index: 10; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5)); }
+        .center-circle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 50px; height: 50px; background: white; border-radius: 50%; z-index: 5; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #333; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        .btn-spin { background: linear-gradient(to right, var(--accent), var(--primary)); color: white; border: none; padding: 15px 50px; font-size: 1.5rem; border-radius: 50px; cursor: pointer; margin-top: 15px; font-weight: bold; box-shadow: 0 0 20px rgba(255, 215, 0, 0.4); }
+
+        /* --- YO NUNCA --- */
+        .yn-card { background: linear-gradient(145deg, #2c1a2c, #1a0f1a); border: 2px solid var(--accent-yn); padding: 40px 20px; border-radius: 20px; text-align: center; width: 100%; min-height: 300px; display: flex; flex-direction: column; justify-content: center; align-items: center; box-shadow: 0 10px 30px rgba(233, 30, 99, 0.2); margin-bottom: 20px; position: relative; }
+        .yn-title { font-size: 2rem; color: var(--accent-yn); font-weight: bold; margin-bottom: 20px; z-index: 2; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .yn-question { font-size: 1.8rem; line-height: 1.4; color: white; z-index: 2; max-width: 90%; }
+        .yn-category-badge { background-color: rgba(255,255,255,0.1); padding: 5px 15px; border-radius: 15px; font-size: 0.8rem; margin-top: 20px; color: #ccc; text-transform: uppercase; z-index: 2; }
+        .btn-next { background-color: white; color: var(--accent-yn); border: none; padding: 15px 40px; font-size: 1.3rem; border-radius: 50px; cursor: pointer; font-weight: bold; box-shadow: 0 5px 15px rgba(0,0,0,0.3); width: 100%; transition: transform 0.1s; }
+        .btn-next:active { transform: scale(0.98); }
+
+        /* --- SOLITARIO (MANUAL) --- */
+        #solitaire-section { padding: 0; }
+        #solitaire-controls { display: flex; gap: 10px; margin-bottom: 15px; justify-content: center; }
+        .btn-ctrl { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 5px; cursor: pointer; font-size: 0.9rem; display: flex; align-items: center; gap: 5px; }
+        .btn-ctrl:hover { background: rgba(255,255,255,0.2); }
+
+        #solitaire-container {
+            background-color: var(--felt-green);
+            background-image: radial-gradient(circle at 50% 0%, var(--felt-green), var(--felt-dark)), url("data:image/svg+xml,%3Csvg width='4' height='4' viewBox='0 0 4 4' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 3h1v1H1V3zm2-2h1v1H3V1z' fill='%23000000' fill-opacity='0.05' fill-rule='evenodd'/%3E%3C/svg%3E");
+            border-radius: 15px; padding: 20px; box-shadow: inset 0 0 40px rgba(0,0,0,0.4), 0 10px 20px rgba(0,0,0,0.3);
+            min-height: 600px; position: relative; overflow: hidden;
+        }
+
+        .sol-top { display: flex; justify-content: space-between; margin-bottom: 20px; height: 125px; }
+        .stock-waste { display: flex; gap: 15px; }
+        .foundations { display: flex; gap: 15px; }
+
+        .slot { 
+            width: var(--card-width); height: var(--card-height); 
+            border: 2px solid rgba(255,255,255,0.15); border-radius: 8px; 
+            position: relative; background: rgba(0,0,0,0.15); 
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+            transition: transform 0.2s, background 0.2s;
+        }
+        .slot.drag-over { border-color: var(--primary); background: rgba(255, 215, 0, 0.2); }
+        .slot-symbol { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 2.5rem; color: rgba(255,255,255,0.15); }
+
+        .tableau { display: flex; justify-content: space-between; height: 450px; position: relative; }
+        .column { width: var(--card-width); position: relative; height: 100%; }
+        .column.drag-over-col { box-shadow: inset 0 0 15px var(--primary); background: rgba(255,255,255,0.05); border-radius: 8px; }
+
+        .card {
+            width: var(--card-width); height: var(--card-height);
+            background-color: var(--bg-card); border-radius: 8px;
+            position: absolute; top: 0; left: 0;
+            box-shadow: 1px 3px 8px rgba(0,0,0,0.3);
+            cursor: grab; display: flex; flex-direction: column;
+            justify-content: space-between; padding: 5px;
+            font-size: 1.4rem; font-weight: bold;
+            transition: transform 0.1s, box-shadow 0.1s, opacity 0.2s;
+            overflow: hidden; border: 1px solid #e0e0e0;
+        }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 5px 12px rgba(0,0,0,0.4); }
+        
+        .card[data-color="red"] { color: #e74c3c; }
+        .card[data-color="black"] { color: #2c3e50; }
+
+        .card-corner { display: flex; flex-direction: column; align-items: center; line-height: 0.9; pointer-events: none;}
+        .card-corner.bottom { transform: rotate(180deg); align-self: flex-end; }
+        .card-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 2.5rem; opacity: 0.2; pointer-events: none; }
+
+        .card-back {
+            background: linear-gradient(135deg, #2c3e50, #000000);
+            border: 2px solid white; cursor: default; 
+            box-shadow: 1px 3px 8px rgba(0,0,0,0.5);
+        }
+        .card-back::after {
+            content: ''; position: absolute; top: 5px; left: 5px; right: 5px; bottom: 5px;
+            border: 2px dashed rgba(255,255,255,0.2); border-radius: 6px;
+            background: repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 10px, transparent 10px, transparent 20px);
+        }
+        .card-back * { display: none; }
+
+        .card.dragging { opacity: 0.5; transform: scale(1.05); cursor: grabbing; }
+
+        .win-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(5px);
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 200; border-radius: 15px;
+            animation: fadeIn 0.5s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .win-text { color: var(--primary); font-size: 3.5rem; font-weight: 900; text-transform: uppercase; text-shadow: 0 0 20px var(--primary); margin-bottom: 20px; text-align: center; }
+        .win-sub { color: white; margin-bottom: 30px; font-size: 1.2rem; }
+
+        @media (max-width: 650px) {
+            :root { --card-width: 13vw; --card-height: 19vw; }
+            .card { font-size: 1rem; padding: 2px; }
+            .card-center { font-size: 1.5rem; }
+            .card-corner { font-size: 0.8rem; }
+            .sol-top, .tableau { gap: 2vw; margin-bottom: 10px; }
+            .win-text { font-size: 2rem; }
+        }
+
+        .player-tag { background-color: rgba(255,255,255,0.1); padding: 5px 12px; border-radius: 20px; display: flex; align-items: center; font-size: 0.9rem; border: 1px solid #444; }
+        .player-tag span { margin-right: 8px; }
+        .player-tag button { background: none; border: none; color: var(--accent); cursor: pointer; font-weight: bold; }
+        .players-list { display: flex; flex-wrap: wrap; gap: 8px; }
+
+        /* --- MODAL --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); display: flex; justify-content: center; align-items: center; z-index: 2000; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        .modal-overlay.active { opacity: 1; pointer-events: all; }
+        .result-card { background: white; color: #333; padding: 30px; border-radius: 25px; text-align: center; max-width: 90%; width: 380px; border: 4px solid var(--primary); transform: scale(0.8); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .modal-overlay.active .result-card { transform: scale(1); }
+        .category-title { font-size: 2rem; font-weight: 900; margin: 10px 0; color: var(--accent); text-transform: uppercase; }
+        .btn-close { background-color: var(--dark-bg); color: white; border: none; padding: 12px 30px; border-radius: 8px; cursor: pointer; width: 100%; margin-top: 20px; }
+
+    </style>
+</head>
+<body>
+
+    <!-- BIENVENIDA -->
+    <section id="welcome-screen">
+        <div class="welcome-logo">1+</div>
+        <p style="margin-bottom: 30px; font-size: 1.2rem; color: #ccc;">Chupística • Yo Nunca • Solitario</p>
+        <button class="btn-start" onclick="startApp()">ENTRAR</button>
+    </section>
+
+    <!-- APP -->
+    <main id="game-container">
+        <nav class="nav-tabs">
+            <button class="tab-btn active" onclick="switchMode('ruleta')" id="tab-ruleta">🎲 Cultura</button>
+            <button class="tab-btn" onclick="switchMode('yn')" id="tab-yn">🖐 Yo Nunca</button>
+            <button class="tab-btn" onclick="switchMode('sol')" id="tab-sol">🃏 Solitario</button>
+        </nav>
+
+        <!-- 1. CULTURA CHUPÍSTICA -->
+        <section id="ruleta-section" class="game-section active">
+            <div class="config-panel">
+                <h3>Jugadores:</h3>
+                <div class="input-group">
+                    <input type="text" id="player-input" placeholder="Nombre..." maxlength="10">
+                    <button class="btn-generic" style="background:#007A33; color:white;" onclick="addPlayer()">Añadir</button>
+                </div>
+                <div class="players-list" id="players-list-display"></div>
+                <button class="btn-generic" style="background:#444; color:white; width:100%; margin-top:10px;" onclick="shuffleCategories()">🔄 Cambiar Temas Ruleta</button>
+            </div>
+
+            <div class="wheel-wrapper">
+                <div class="wheel-container">
+                    <div class="pointer"></div>
+                    <div class="center-circle">1+</div>
+                    <canvas id="wheelCanvas" width="500" height="500"></canvas>
+                </div>
+                <p style="margin-top:10px; color:#aaa; font-size:0.9rem;">Gira para ver el tema y quién inicia.</p>
+                <button id="spin-btn" class="btn-spin" onclick="spinWheel()">¡GIRAR!</button>
+            </div>
+        </section>
+
+        <!-- 2. YO NUNCA -->
+        <section id="yn-section" class="game-section">
+            <div class="yn-card">
+                <div class="yn-title">YO NUNCA...</div>
+                <div class="yn-question" id="yn-display">...</div>
+                <div class="yn-category-badge" id="yn-category">General</div>
+            </div>
+            <button class="btn-next" onclick="nextYoNunca()">Siguiente Pregunta 🍻</button>
+        </section>
+
+        <!-- 3. SOLITARIO (MANUAL) -->
+        <section id="sol-section" class="game-section">
+            <div id="solitaire-controls">
+                <button class="btn-ctrl" onclick="undoMove()">↩ Deshacer</button>
+                <button class="btn-ctrl" onclick="initSolitaire()">🔄 Reiniciar</button>
+            </div>
+            <div id="solitaire-container">
+                <div class="win-overlay" id="win-sol">
+                    <div class="win-text">¡GANASTE!</div>
+                    <div class="win-sub">¡Impresionante!</div>
+                    <button class="btn-start" onclick="initSolitaire()" style="font-size:1rem; padding:10px 20px; background:var(--primary); color:black;">Jugar de nuevo</button>
+                </div>
+                
+                <!-- Top Row -->
+                <div class="sol-top">
+                    <div class="stock-waste">
+                        <div class="slot" id="stock" onclick="drawCard()">
+                            <div class="slot-symbol">↻</div>
+                        </div>
+                        <div class="slot" id="waste"></div>
+                    </div>
+                    <div class="foundations">
+                        <div class="slot foundation" data-suit="h" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'foundation', 0)"><div class="slot-symbol">♥</div></div>
+                        <div class="slot foundation" data-suit="d" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'foundation', 1)"><div class="slot-symbol">♦</div></div>
+                        <div class="slot foundation" data-suit="c" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'foundation', 2)"><div class="slot-symbol">♣</div></div>
+                        <div class="slot foundation" data-suit="s" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'foundation', 3)"><div class="slot-symbol">♠</div></div>
+                    </div>
+                </div>
+
+                <!-- Tableau -->
+                <div class="tableau">
+                    <div class="column" id="col-0" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'tableau', 0)"></div>
+                    <div class="column" id="col-1" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'tableau', 1)"></div>
+                    <div class="column" id="col-2" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'tableau', 2)"></div>
+                    <div class="column" id="col-3" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'tableau', 3)"></div>
+                    <div class="column" id="col-4" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'tableau', 4)"></div>
+                    <div class="column" id="col-5" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'tableau', 5)"></div>
+                    <div class="column" id="col-6" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropCard(event, 'tableau', 6)"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL RESULTADO RULETA -->
+    <div class="modal-overlay" id="result-modal">
+        <div class="result-card">
+            <h2>¡El Tema Es!</h2>
+            <div class="category-title" id="category-display">...</div>
+            <div style="background:#f5f5f5; padding:15px; margin:15px 0; border-radius:10px; text-align:left;">
+                <span style="display:block; color:#666; font-size:0.9rem;">Inicia la ronda:</span>
+                <strong style="font-size:1.2rem; color:#000;" id="starter-display">...</strong>
+            </div>
+            <div style="background:#ffebee; padding:15px; border-radius:10px; border:1px solid #ffcdd2;">
+                <span style="font-size:0.8rem;">Penalización:</span>
+                <span style="font-size:2.5rem; font-weight:800; color:#D32F2F;" id="drinks-display">0</span>
+            </div>
+            <button class="btn-close" onclick="closeModal()">¡Empezar!</button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================
+           LOGICA GENERAL
+           ========================================= */
+        let players = ['Jugador 1', 'Jugador 2', 'Jugador 3'];
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const gameContainer = document.getElementById('game-container');
+        const modal = document.getElementById('result-modal');
+
+        function startApp() {
+            welcomeScreen.style.opacity = '0';
+            setTimeout(() => {
+                welcomeScreen.style.display = 'none';
+                gameContainer.style.display = 'flex';
+                setTimeout(() => gameContainer.style.opacity = '1', 50);
+                shuffleCategories();
+                renderPlayersList();
+                initSolitaire(); 
+            }, 500);
+        }
+
+        function switchMode(mode) {
+            document.querySelectorAll('.game-section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active', 'active-yn', 'active-sol'));
+            if(mode === 'ruleta') {
+                document.getElementById('ruleta-section').classList.add('active');
+                document.getElementById('tab-ruleta').classList.add('active');
+            } else if(mode === 'yn') {
+                document.getElementById('yn-section').classList.add('active');
+                document.getElementById('tab-yn').classList.add('active-yn');
+                nextYoNunca();
+            } else if(mode === 'sol') {
+                document.getElementById('sol-section').classList.add('active');
+                document.getElementById('tab-sol').classList.add('active-sol');
+            }
+        }
+
+        /* =========================================
+           JUEGO 1: CULTURA CHUPÍSTICA
+           ========================================= */
+        const masterThemes = ['Películas', 'Series', 'Música', 'Cantantes', 'Anime', 'Videojuegos', 'Celulares', 'Tecnología', 'Marcas de ropa', 'Zapatillas', 'Autos', 'Motos', 'Fútbol', 'Deportes', 'Países', 'Ciudades', 'Comida rápida', 'Comidas', 'Bebidas', 'Dulces', 'Libros', 'Cultura general', 'Famosos', 'Redes sociales', 'Personajes animados', 'Influencers', 'Animales', 'Géneros musicales', 'Canciones famosas', 'Bandas', 'Dúos musicales', 'Bailes', 'Películas de terror', 'Comedia', 'Superhéroes', 'Villanos', 'Juegos de celular', 'Dibujos animados', 'Snacks', 'Postres', 'Bebidas alcohólicas', 'Colegio', 'Ciencia', 'Matemáticas', 'Espacio', 'Cosas de la casa', 'Profesiones', 'Slang / Jergas', 'Memes', 'Mitología', 'Religión', 'Partes del cuerpo', 'Colores', 'Frutas', 'Verduras'];
+        let wheelCategories = [];
+        let isSpinning = false;
+        let currentRotation = 0;
+        const baseColors = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf'];
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const input = document.getElementById('player-input');
+        const listDisplay = document.getElementById('players-list-display');
+        const spinBtn = document.getElementById('spin-btn');
+        const categoryDisplay = document.getElementById('category-display');
+        const starterDisplay = document.getElementById('starter-display');
+        const drinksDisplay = document.getElementById('drinks-display');
+
+        function shuffleCategories() {
+            const shuffled = [...masterThemes].sort(() => 0.5 - Math.random());
+            wheelCategories = shuffled.slice(0, 12);
+            drawWheel();
+        }
+        function addPlayer() { const name = input.value.trim(); if(name && !players.includes(name)) { players.push(name); input.value=''; renderPlayersList(); } }
+        function removePlayer(index) { if(players.length > 1) { players.splice(index, 1); renderPlayersList(); } }
+        function renderPlayersList() { listDisplay.innerHTML=''; players.forEach((p,i)=>{ const t=document.createElement('div'); t.className='player-tag'; t.innerHTML=`<span>${p}</span><button onclick="removePlayer(${i})">&times;</button>`; listDisplay.appendChild(t); }); }
+        function drawWheel() {
+            const cx=canvas.width/2, cy=canvas.height/2, r=canvas.width/2-10, step=(2*Math.PI)/wheelCategories.length;
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            wheelCategories.forEach((c,i)=>{
+                const sa=i*step, ea=sa+step, col=baseColors[i%baseColors.length];
+                ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,sa,ea); ctx.fillStyle=col; ctx.fill(); ctx.stroke();
+                ctx.save(); ctx.translate(cx,cy); ctx.rotate(sa+step/2); ctx.textAlign="right"; ctx.fillStyle="#fff"; ctx.font="bold 22px Arial"; ctx.shadowColor="rgba(0,0,0,0.5)"; ctx.shadowBlur=4; let txt=c; if(txt.length>12) txt=txt.substring(0,11)+'.'; ctx.fillText(txt, r-20, 8); ctx.restore();
+            });
+        }
+        function spinWheel() {
+            if(isSpinning) return; isSpinning=true; spinBtn.disabled=true;
+            const extra=5+Math.floor(Math.random()*5), deg=Math.floor(Math.random()*360), total=(extra*360)+deg;
+            currentRotation+=total;
+            canvas.style.transform=`rotate(-${currentRotation}deg)`;
+            setTimeout(()=>{ calculateResult(currentRotation); isSpinning=false; spinBtn.disabled=false; }, 4000);
+        }
+        function calculateResult(r) {
+            const rot=r%360, slice=360/wheelCategories.length, ang=(270-(rot%360)+360)%360, idx=Math.floor(ang/slice);
+            const cat=wheelCategories[idx], ply=players[Math.floor(Math.random()*players.length)], pen=Math.floor(Math.random()*5)+1;
+            categoryDisplay.textContent=cat; starterDisplay.textContent=ply; drinksDisplay.textContent=pen; modal.classList.add('active');
+        }
+        function closeModal() { modal.classList.remove('active'); }
+        input.addEventListener('keypress', (e)=>{if(e.key==='Enter') addPlayer();});
+
+
+        /* =========================================
+           JUEGO 2: YO NUNCA
+           ========================================= */
+        const yoNuncaQuestions = [{cat:"General",q:"mentí para quedar bien"},{cat:"General",q:"copié en un examen"},{cat:"General",q:"llegué tarde a propósito"},{cat:"Redes",q:"stalkeé a alguien en redes"},{cat:"Redes",q:"borré un mensaje por miedo"},{cat:"Social",q:"fingí que entendía algo"},{cat:"Social",q:"me quedé despierto/a toda la noche"},{cat:"Emociones",q:"lloré por una película"},{cat:"Vida",q:"canté en la ducha"},{cat:"Amor",q:"me enamoré a primera vista"},{cat:"Amor",q:"tuve un amor imposible"},{cat:"Social",q:"me puse celoso/a"},{cat:"Picante",q:"besé a alguien solo por calentura"},{cat:"Picante",q:"envié fotos subidas de tono"},{cat:"Picante",q:"tuve una fantasía prohibida"},{cat:"Gracioso",q:"me caí en público"},{cat:"Gracioso",q:"hice el ridículo"},{cat:"Gracioso",q:"abrí la cámara frontal por error"},{cat:"Gracioso",q:"saludé a alguien que no me saludó"}];
+        const ynDisplay = document.getElementById('yn-display'); const ynCategory = document.getElementById('yn-category');
+        function nextYoNunca() {
+            const i = Math.floor(Math.random() * yoNuncaQuestions.length);
+            ynDisplay.textContent = yoNuncaQuestions[i].q;
+            ynCategory.textContent = yoNuncaQuestions[i].cat;
+        }
+
+
+        /* =========================================
+           JUEGO 3: SOLITARIO (SOLO ARRASTRAR)
+           ========================================= */
+        const suits = ['h', 'd', 'c', 's'];
+        const ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+        let deck = [], stock = [], waste = [], foundations = [[],[],[],[]], tableau = [[],[],[],[],[],[],[]];
+        let history = [];
+        let draggedData = null; 
+
+        function createDeck() {
+            deck = [];
+            suits.forEach(s => {
+                ranks.forEach((r, i) => {
+                    let color = (s === 'h' || s === 'd') ? 'red' : 'black';
+                    deck.push({ suit: s, rank: r, value: i+1, color: color, faceUp: false, id: s+r });
+                });
+            });
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function saveState() {
+            const state = {
+                stock: JSON.parse(JSON.stringify(stock)),
+                waste: JSON.parse(JSON.stringify(waste)),
+                foundations: JSON.parse(JSON.stringify(foundations)),
+                tableau: JSON.parse(JSON.stringify(tableau))
+            };
+            history.push(state);
+            if(history.length > 50) history.shift();
+        }
+
+        function undoMove() {
+            if(history.length === 0) return;
+            const prev = history.pop();
+            stock = prev.stock;
+            waste = prev.waste;
+            foundations = prev.foundations;
+            tableau = prev.tableau;
+            renderSolitaire();
+        }
+
+        function initSolitaire() {
+            document.getElementById('win-sol').style.display = 'none';
+            history = [];
+            createDeck();
+            shuffle(deck);
+            stock = []; waste = []; foundations = [[],[],[],[]]; tableau = [[],[],[],[],[],[],[]];
+            for(let i=0; i<7; i++) {
+                for(let j=0; j<=i; j++) {
+                    let c = deck.pop();
+                    if(j===i) c.faceUp = true;
+                    tableau[i].push(c);
+                }
+            }
+            stock = deck;
+            renderSolitaire();
+        }
+
+        function renderSolitaire() {
+            // Stock
+            const stockEl = document.getElementById('stock');
+            stockEl.innerHTML = stock.length > 0 ? '' : '<div class="slot-symbol">↻</div>';
+            if(stock.length > 0) {
+                let back = document.createElement('div');
+                back.className = 'card card-back';
+                back.style.position='static'; 
+                stockEl.appendChild(back);
+            }
+
+            // Waste
+            const wasteEl = document.getElementById('waste');
+            wasteEl.innerHTML = '';
+            if(waste.length > 0) {
+                let c = waste[waste.length-1];
+                let cardEl = createCardElement(c);
+                // Habilitar SOLO arrastre
+                cardEl.draggable = true;
+                cardEl.ondragstart = (e) => startDrag(e, c, 'waste', -1, waste.length-1);
+                cardEl.ondragend = (e) => endDrag(e);
+                // SIN ONCLICK
+                wasteEl.appendChild(cardEl);
+            }
+
+            // Foundations
+            for(let i=0; i<4; i++) {
+                let fEl = document.querySelectorAll('.foundation')[i];
+                fEl.innerHTML = `<div class="slot-symbol">${getSuitSymbol(fEl.dataset.suit)}</div>`;
+                if(foundations[i].length > 0) {
+                    let c = foundations[i][foundations[i].length-1];
+                    let cardEl = createCardElement(c);
+                    cardEl.style.position='static';
+                    // No se pueden arrastrar desde foundation usualmente (opcional)
+                    cardEl.draggable = false;
+                    fEl.appendChild(cardEl);
+                }
+            }
+
+            // Tableau
+            for(let i=0; i<7; i++) {
+                let colEl = document.getElementById(`col-${i}`);
+                colEl.innerHTML = '';
+                // SIN ONCLICK en columna vacía
+
+                tableau[i].forEach((c, idx) => {
+                    let cardEl = createCardElement(c);
+                    let offset = idx * 28;
+                    if(idx > 10) offset = 10 * 28 + (idx-10)*20; 
+                    cardEl.style.top = offset + 'px';
+
+                    if(c.faceUp) {
+                        cardEl.draggable = true;
+                        cardEl.ondragstart = (e) => startDrag(e, c, 'tableau', i, idx);
+                        cardEl.ondragend = (e) => endDrag(e);
+                        // SIN ONCLICK
+                    }
+                    colEl.appendChild(cardEl);
+                });
+            }
+        }
+
+        function createCardElement(card) {
+            let el = document.createElement('div');
+            el.className = `card ${card.faceUp ? '' : 'card-back'}`;
+            el.dataset.color = card.color;
+            el.dataset.value = card.value;
+            el.dataset.suit = card.suit;
+            if(card.faceUp) {
+                let suitSym = getSuitSymbol(card.suit);
+                el.innerHTML = `
+                    <div class="card-corner top"><span>${card.rank}</span><span>${suitSym}</span></div>
+                    <div class="card-center">${suitSym}</div>
+                    <div class="card-corner bottom"><span>${card.rank}</span><span>${suitSym}</span></div>
+                `;
+            }
+            return el;
+        }
+
+        function getSuitSymbol(s) {
+            if(s==='h') return '♥'; if(s==='d') return '♦'; if(s==='c') return '♣'; return '♠';
+        }
+
+        function drawCard() {
+            saveState();
+            if(stock.length === 0) {
+                stock = waste.reverse(); waste = []; stock.forEach(c => c.faceUp = false);
+            } else {
+                let c = stock.pop(); c.faceUp = true; waste.push(c);
+            }
+            renderSolitaire();
+        }
+
+        // --- LOGICA DRAG & DROP (MANUAL) ---
+        function startDrag(e, card, source, colIdx, cardIdx) {
+            draggedData = { card, source, colIdx, cardIdx };
+            e.dataTransfer.setData("text/plain", JSON.stringify(draggedData));
+            setTimeout(() => e.target.classList.add('dragging'), 0);
+        }
+
+        function endDrag(e) {
+            e.target.classList.remove('dragging');
+            draggedData = null;
+            document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            document.querySelectorAll('.drag-over-col').forEach(el => el.classList.remove('drag-over-col'));
+        }
+
+        function allowDrop(e) {
+            e.preventDefault();
+            let target = e.target.closest('.slot') || e.target.closest('.column');
+            if(target) target.classList.add(target.classList.contains('column') ? 'drag-over-col' : 'drag-over');
+        }
+
+        function leaveDrop(e) {
+            let target = e.target.closest('.slot') || e.target.closest('.column');
+            if(target) target.classList.remove(target.classList.contains('column') ? 'drag-over-col' : 'drag-over');
+        }
+
+        function dropCard(e, targetType, targetIdx) {
+            e.preventDefault();
+            leaveDrop(e);
+            if(!draggedData) return;
+
+            let success = false;
+
+            if (targetType === 'foundation') {
+                success = handleDropFoundation(targetIdx);
+            } else if (targetType === 'tableau') {
+                success = handleDropTableau(targetIdx);
+            }
+
+            if(success) {
+                renderSolitaire();
+                checkWin();
+            }
+        }
+
+        function handleDropFoundation(fIdx) {
+            let {card, source, colIdx, cardIdx} = draggedData;
+            let pile = foundations[fIdx];
+            let topCard = pile.length > 0 ? pile[pile.length-1] : null;
+
+            // Validación: Solo una carta
+            if(source === 'tableau' && cardIdx !== tableau[colIdx].length - 1) return false;
+
+            let targetSuit = suits[fIdx];
+            if(card.suit !== targetSuit) return false;
+            
+            if((!topCard && card.value === 1) || (topCard && card.value === topCard.value + 1)) {
+                saveState();
+                removeFromSource(source, colIdx, cardIdx);
+                pile.push(card);
+                return true;
+            }
+            return false;
+        }
+
+        function handleDropTableau(destColIdx) {
+            let {card, source, colIdx, cardIdx} = draggedData;
+            if(colIdx === destColIdx && source === 'tableau') return false; 
+
+            let destCol = tableau[destColIdx];
+            let topCard = destCol.length > 0 ? destCol[destCol.length-1] : null;
+
+            let valid = false;
+            if(!topCard) {
+                if(card.value === 13) valid = true; 
+            } else {
+                if(card.color !== topCard.color && card.value === topCard.value - 1) valid = true;
+            }
+
+            if(valid) {
+                if(source === 'tableau') {
+                    if(!isValidStack(colIdx, cardIdx)) return false;
+                }
+
+                saveState();
+                moveStack(source, destColIdx, colIdx, cardIdx);
+                return true;
+            }
+            return false;
+        }
+
+        function isValidStack(colIdx, fromIdx) {
+            let col = tableau[colIdx];
+            for(let i = fromIdx; i < col.length - 1; i++) {
+                let curr = col[i];
+                let next = col[i+1];
+                if(curr.color === next.color || curr.value !== next.value + 1) return false;
+            }
+            return true;
+        }
+
+        function removeFromSource(source, colIdx, cardIdx) {
+            if(source === 'waste') {
+                waste.pop();
+            } else if (source === 'tableau') {
+                let col = tableau[colIdx];
+                tableau[colIdx] = col.slice(0, cardIdx);
+                if(tableau[colIdx].length > 0) tableau[colIdx][tableau[colIdx].length-1].faceUp = true;
+            }
+        }
+
+        function moveStack(source, destColIdx, srcColIdx, srcCardIdx) {
+            let stack = [];
+            if(source === 'waste') {
+                stack = [waste.pop()];
+            } else if (source === 'tableau') {
+                let col = tableau[srcColIdx];
+                stack = col.slice(srcCardIdx);
+                tableau[srcColIdx] = col.slice(0, srcCardIdx);
+                if(tableau[srcColIdx].length > 0) tableau[srcColIdx][tableau[srcColIdx].length-1].faceUp = true;
+            }
+            tableau[destColIdx].push(...stack);
+        }
+
+        function checkWin() {
+            let total = foundations.reduce((acc, pile) => acc + pile.length, 0);
+            if(total === 52) {
+                document.getElementById('win-sol').style.display = 'flex';
+                launchConfetti();
+            }
+        }
+
+        function launchConfetti() {
+            const colors = ['#FFD700', '#D32F2F', '#2ecc71', '#3498db'];
+            for(let i=0; i<100; i++) {
+                const div = document.createElement('div');
+                div.style.position = 'fixed'; div.style.left = '50%'; div.style.top = '50%';
+                div.style.width = '10px'; div.style.height = '10px';
+                div.style.backgroundColor = colors[Math.floor(Math.random()*colors.length)];
+                div.style.zIndex = '500'; document.body.appendChild(div);
+                const x = (Math.random()-0.5) * window.innerWidth;
+                const y = (Math.random()-0.5) * window.innerHeight;
+                div.animate([
+                    {transform: 'translate(0,0) scale(1)', opacity:1},
+                    {transform: `translate(${x}px, ${y}px) scale(0)`, opacity:0}
+                ], {duration: 2000 + Math.random()*1000, easing:'cubic-bezier(0, .9, .57, 1)', fill:'forwards'}).onfinish = () => div.remove();
+            }
+        }
+
+        renderPlayersList();
+    </script>
+</body>
+</html>
